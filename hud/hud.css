@@ -1,0 +1,35 @@
+:root{--lg-bg:rgba(12,18,26,.55);--lg-line:rgba(94,234,255,.55);--lg-acc:#5eeaff;--lg-warn:#ff9d5c;--lg-u:clamp(52px,11.5vmin,80px)}
+#lg-hud,#lg-hud *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+#lg-hud{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8fbff;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#lg-look{position:absolute;inset:0;pointer-events:auto}
+.lg-c{color:#e8fbff;font:inherit;padding:0;position:absolute;pointer-events:auto;opacity:var(--op,1);transform:translate(var(--tx,0px),var(--ty,0px)) scale(var(--sc,1));display:grid;place-items:center;
+ background:var(--lg-bg);border:1.5px solid var(--lg-line);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.lg-c.on{background:rgba(94,234,255,.32);border-color:var(--lg-acc)}
+.lg-c[hidden]{display:none}
+.lg-b{width:var(--lg-u);height:var(--lg-u);border-radius:50%}
+.lg-b.big{width:calc(var(--lg-u)*1.45);height:calc(var(--lg-u)*1.45)}
+.lg-b.sm{width:calc(var(--lg-u)*.75);height:calc(var(--lg-u)*.75);border-radius:30%}
+#lg-move{left:calc(var(--lg-u)*.6);bottom:calc(var(--lg-u)*.6);width:calc(var(--lg-u)*2.5);height:calc(var(--lg-u)*2.5);border-radius:50%}
+#lg-knob{width:42%;height:42%;border-radius:50%;background:rgba(94,234,255,.3);border:1.5px solid var(--lg-acc);pointer-events:none;transform:translate(var(--kx,0px),var(--kx2,0px))}
+#lg-attack{right:calc(var(--lg-u)*2.9);bottom:calc(var(--lg-u)*3.2)}
+#lg-jump{right:calc(var(--lg-u)*2.9);bottom:calc(var(--lg-u)*1.5)}
+#lg-use{right:calc(var(--lg-u)*1);bottom:calc(var(--lg-u)*2.3)}
+#lg-run{right:calc(var(--lg-u)*1);bottom:calc(var(--lg-u)*4.4)}
+#lg-crouch{right:calc(var(--lg-u)*2.9);bottom:calc(var(--lg-u)*.15)}
+#lg-switchWeapon{right:calc(var(--lg-u)*.3);bottom:calc(var(--lg-u)*.3)}
+#lg-hotbar{left:50%;bottom:calc(var(--lg-u)*.15);margin-left:calc(var(--lg-u)*-1.9);display:flex;gap:4px;padding:4px;border-radius:16px;width:auto;height:auto}
+.lg-slot{width:calc(var(--lg-u)*.62);height:calc(var(--lg-u)*.62);border-radius:10px;border:1.5px solid rgba(94,234,255,.25);display:grid;place-items:center;font-size:11px;position:relative}
+.lg-slot.sel{border-color:var(--lg-acc);background:rgba(94,234,255,.22)}
+#lg-status{place-items:stretch;left:calc(var(--lg-u)*.3);top:calc(var(--lg-u)*.25);padding:8px 10px;border-radius:12px;display:grid;gap:5px;width:calc(var(--lg-u)*2.2);height:auto}
+.lg-bar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.lg-bar i{display:block;height:100%;width:var(--v,100%);background:var(--lg-acc)}
+.lg-bar[data-k=salud] i{background:#ff6b7a}.lg-bar[data-k=hambre] i{background:var(--lg-warn)}.lg-bar[data-k=sed] i{background:#6aa8ff}
+#lg-lvl{font-size:11px;opacity:.85}
+#lg-menu{right:calc(var(--lg-u)*.3);top:calc(var(--lg-u)*.25);width:calc(var(--lg-u)*.62);height:calc(var(--lg-u)*.62);border-radius:30%;font-size:18px}
+#lg-nav{position:absolute;right:calc(var(--lg-u)*.3);top:calc(var(--lg-u)*1);pointer-events:auto;display:none;gap:6px;flex-wrap:wrap;justify-content:flex-end;width:min(260px,60vw)}
+#lg-nav.open{display:flex}#lg-nav button,#lg-panel button{pointer-events:auto;font:inherit;color:inherit;background:var(--lg-bg);border:1.5px solid var(--lg-line);border-radius:12px;padding:9px 12px;min-height:40px}
+#lg-panel{position:absolute;left:50%;top:calc(var(--lg-u)*.3);transform:translateX(-50%);pointer-events:auto;display:none;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;
+ background:rgba(8,12,18,.88);border:1.5px solid var(--lg-acc);border-radius:16px;padding:10px 14px;width:min(94vw,560px)}
+#lg-panel.open{display:flex}#lg-panel label{display:flex;gap:6px;align-items:center}#lg-panel input[type=range]{width:110px;touch-action:pan-x}
+.lg-edit .lg-c{outline:2px dashed var(--lg-acc);outline-offset:3px}.lg-edit .lg-c[hidden]{display:grid;opacity:.25}.lg-edit .lg-c.pick{outline-style:solid}
+@media (prefers-reduced-motion:no-preference){.lg-c{transition:background .08s}}
