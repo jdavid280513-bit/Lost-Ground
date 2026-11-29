@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lost Ground">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="hud/hud.css">
 <style>
 *{box-sizing:border-box;margin:0;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -514,10 +514,10 @@ function hdTex(url, rx, ry, ok) {
 }
 const useMap = (m, t, col) => { m.map = t; if (col !== undefined) m.color.setHex(col); m.needsUpdate = true; };
 hdTex('assets/terrain_detail.webp', 50, 50, t => useMap(terrain.material, t));
-hdTex('assets/textures/naturaleza/bark_oak/albedo.webp', 2, 4, t => { useMap(trunk.material, t); useMap(bt.material, t); });
-hdTex('assets/textures/naturaleza/wood_log_cut/albedo.webp', 1, 1, t => useMap(mat.wood, t));
-hdTex('assets/textures/naturaleza/rock_granite/albedo.webp', 1, 1, t => useMap(mat.stone, t, 0xcfcfcf));
-hdTex('assets/textures/naturaleza/shelter_wood/albedo.webp', 1, 1, t => useMap(shelterMat(), t, 0xffffff));
+hdTex('assets/bark_oak.webp', 2, 4, t => { useMap(trunk.material, t); useMap(bt.material, t); });
+hdTex('assets/wood_log_cut.webp', 1, 1, t => useMap(mat.wood, t));
+hdTex('assets/rock_granite.webp', 1, 1, t => useMap(mat.stone, t, 0xcfcfcf));
+hdTex('assets/shelter_wood.webp', 1, 1, t => useMap(shelterMat(), t, 0xffffff));
 
 const rockG = new THREE.IcosahedronGeometry(1, 1);
 { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 1 + 0.25 * Math.sin(x * 5.1 + y * 4.3 + z * 6.7); p.setXYZ(i, x * s, y * s * 0.7, z * s); } rockG.computeVertexNormals(); }
@@ -574,9 +574,9 @@ const armL = limb(-0.38, 1.32, 0.6, 0.16, dark, false), armR = limb(0.38, 1.32, 
 scene.add(av);
 function shelterMat() { return SHM || (SHM = new THREE.MeshLambertMaterial({ map: barkL, color: 0xc9a27a })); }
 // Personaje: piel, pelo y tela con tus materiales (los colores de la Tienda siguen funcionando)
-hdTex('assets/textures/personaje/skin_light/albedo.webp', 1, 1, t => useMap(skin, t, 0xffffff));
-hdTex('assets/textures/personaje/hair_dark/albedo.webp', 1, 1, t => useMap(hair, t, 0xffffff));
-hdTex('assets/textures/personaje/cotton_shirt/albedo.webp', 2, 2, t => useMap(dark, t));
+hdTex('assets/skin_light.webp', 1, 1, t => useMap(skin, t, 0xffffff));
+hdTex('assets/hair_dark.webp', 1, 1, t => useMap(hair, t, 0xffffff));
+hdTex('assets/cotton_shirt.webp', 2, 2, t => useMap(dark, t));
 
 // Linterna: objeto 3D en la mano (1ª persona y 3ª persona) + haz de luz hacia donde mira el personaje
 const metal = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.7, roughness: 0.35 });
@@ -649,7 +649,7 @@ function initAudio() {
 }
 async function loadSnd() {
   const names = ['Footsteps_Grass', 'Footsteps_Gravel', 'Wood_Pickup', 'Stone_Pickup', 'Axe_Wood_Hit_1', 'Axe_Wood_Hit_2', 'Axe_Wood_Hit_3', 'Forest_Ambience_Loop'];
-  for (const n of names) { try { const r = await fetch('assets/sounds/' + n + '.wav'); if (r.ok) SND[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch (e) { } }
+  for (const n of names) { try { const r = await fetch('assets/' + n + '.wav'); if (r.ok) SND[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch (e) { } }
   if (SND.Forest_Ambience_Loop && mg) {
     const s = AC.createBufferSource(); s.buffer = SND.Forest_Ambience_Loop; s.loop = true;
     ambG = AC.createGain(); ambG.gain.value = 0; s.connect(ambG); ambG.connect(mg); s.start();
