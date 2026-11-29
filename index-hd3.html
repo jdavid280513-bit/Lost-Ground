@@ -521,11 +521,13 @@ hdTex('assets/textures/naturaleza/shelter_wood/albedo.webp', 1, 1, t => useMap(s
 
 const rockG = new THREE.IcosahedronGeometry(1, 1);
 { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 1 + 0.25 * Math.sin(x * 5.1 + y * 4.3 + z * 6.7); p.setXYZ(i, x * s, y * s * 0.7, z * s); } rockG.computeVertexNormals(); }
+const rockC = [];
 const rocks = new THREE.InstancedMesh(rockG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 90);
 for (let i = 0; i < 90; i++) {
   let x, z, h;
   do { x = (rand() * 2 - 1) * (HALF - 3); z = (rand() * 2 - 1) * (HALF - 3); h = height(x, z); } while (h < -0.4);
   const s = 0.5 + rand() * 1.7;
+  rockC.push({ x, z, r: s * 0.9, top: s * 0.7 });
   d.position.set(x, h + s * 0.1, z); d.rotation.set(rand() * 0.5, rand() * 6, rand() * 0.5); d.scale.set(s, s, s); d.updateMatrix(); rocks.setMatrixAt(i, d.matrix);
   const g2 = 0.3 + rand() * 0.2; rocks.setColorAt(i, c.setRGB(g2, g2 * 1.02, g2 * 1.05));
 }
@@ -825,7 +827,9 @@ document.addEventListener('mousemove', e => {
 });
 canvas.addEventListener('click', () => { if (running && !touch && !invOpen && !uiOpen && !document.pointerLockElement) canvas.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && running && !invOpen && !uiOpen && !dead) pause('Pausa'); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+const hush = () => { save(); if (AC && AC.state === 'running') AC.suspend(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) pause('Pausa'); hush(); } });
+addEventListener('pagehide', hush);
 
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const jz = $('joy');
@@ -921,6 +925,16 @@ function update(dt) {
   for (const t of trees) {
     const dx = P.x - t.x, dz = P.z - t.z, dd = Math.hypot(dx, dz), rr = t.r || 0.7;
     if (dd < rr && dd > 0) { P.x = t.x + dx / dd * rr; P.z = t.z + dz / dd * rr; }
+  }
+  for (const k of rockC) {
+    if (jy > k.top) continue;
+    const dx = P.x - k.x, dz = P.z - k.z, dd = Math.hypot(dx, dz);
+    if (dd < k.r && dd > 0) { P.x = k.x + dx / dd * k.r; P.z = k.z + dz / dd * k.r; }
+  }
+  for (const q of res) {
+    if (q.type !== 'fruit' || q.taken) continue;
+    const dx = P.x - q.x, dz = P.z - q.z, dd = Math.hypot(dx, dz);
+    if (dd < 0.75 && dd > 0) { P.x = q.x + dx / dd * 0.75; P.z = q.z + dz / dd * 0.75; }
   }
   if (jumpReq && jy === 0) { jv = 7.5; sfx('jump'); } jumpReq = false;
   jv -= 22 * dt; jy += jv * dt; if (jy < 0) { if (jv < -4) sfx('land'); jy = 0; jv = 0; }
