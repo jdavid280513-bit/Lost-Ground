@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Lost Ground</title>
+<meta name="theme-color" content="#0a1018">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lost Ground">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="hud/hud.css">
 <style>
 *{box-sizing:border-box;margin:0;touch-action:none;-webkit-user-select:none;user-select:none}
 html,body{height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#fff}
@@ -65,6 +72,9 @@ body.touch #btns{display:flex;flex-direction:column;gap:8px;position:fixed;right
 .pn button.on{background:#b3171e;border-color:#ff6b6b}
 .pn h2{font-size:18px}
 .pn input[type=range]{width:100%}
+/* HUD táctil nuevo: en pantallas táctiles reemplaza joystick, cámara, botones, barra rápida y botones superiores */
+body.touch #look,body.touch #joy,body.touch #btns,body.touch #bar,body.touch #tr{display:none!important}
+body.touch #obj{top:72px}
 </style>
 <script>
 addEventListener('error',function(e){
@@ -163,10 +173,13 @@ addEventListener('error',function(e){
   <button id="crClose">Cerrar</button>
 </div></div>
 
+<script src="hud/hud.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 <script type="module">
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
+var HUDI = null, SHM = null, SND = {}, ambG = null;
 const touch = matchMedia('(pointer:coarse)').matches;
 if (touch) document.body.classList.add('touch');
 const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -494,6 +507,18 @@ big.forEach((t, i) => {
 });
 for (const m of [bt, cn]) { m.frustumCulled = false; m.castShadow = true; scene.add(m); }
 
+/* ---------- Texturas HD de tus paquetes (si alguna no carga, el juego sigue con la procedural) ---------- */
+const TLD = new THREE.TextureLoader();
+function hdTex(url, rx, ry, ok) {
+  TLD.load(url, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => { });
+}
+const useMap = (m, t, col) => { m.map = t; if (col !== undefined) m.color.setHex(col); m.needsUpdate = true; };
+hdTex('assets/terrain_detail.webp', 50, 50, t => useMap(terrain.material, t));
+hdTex('assets/textures/naturaleza/bark_oak/albedo.webp', 2, 4, t => { useMap(trunk.material, t); useMap(bt.material, t); });
+hdTex('assets/textures/naturaleza/wood_log_cut/albedo.webp', 1, 1, t => useMap(mat.wood, t));
+hdTex('assets/textures/naturaleza/rock_granite/albedo.webp', 1, 1, t => useMap(mat.stone, t, 0xcfcfcf));
+hdTex('assets/textures/naturaleza/shelter_wood/albedo.webp', 1, 1, t => useMap(shelterMat(), t, 0xffffff));
+
 const rockG = new THREE.IcosahedronGeometry(1, 1);
 { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 1 + 0.25 * Math.sin(x * 5.1 + y * 4.3 + z * 6.7); p.setXYZ(i, x * s, y * s * 0.7, z * s); } rockG.computeVertexNormals(); }
 const rocks = new THREE.InstancedMesh(rockG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 90);
@@ -545,6 +570,11 @@ const limb = (x, y, len, w, m, shoe) => {
 const legL = limb(-0.15, 0.75, 0.75, 0.22, dark, true), legR = limb(0.15, 0.75, 0.75, 0.22, dark, true);
 const armL = limb(-0.38, 1.32, 0.6, 0.16, dark, false), armR = limb(0.38, 1.32, 0.6, 0.16, dark, false);
 scene.add(av);
+function shelterMat() { return SHM || (SHM = new THREE.MeshLambertMaterial({ map: barkL, color: 0xc9a27a })); }
+// Personaje: piel, pelo y tela con tus materiales (los colores de la Tienda siguen funcionando)
+hdTex('assets/textures/personaje/skin_light/albedo.webp', 1, 1, t => useMap(skin, t, 0xffffff));
+hdTex('assets/textures/personaje/hair_dark/albedo.webp', 1, 1, t => useMap(hair, t, 0xffffff));
+hdTex('assets/textures/personaje/cotton_shirt/albedo.webp', 2, 2, t => useMap(dark, t));
 
 // Linterna: objeto 3D en la mano (1ª persona y 3ª persona) + haz de luz hacia donde mira el personaje
 const metal = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.7, roughness: 0.35 });
@@ -599,6 +629,7 @@ function initAudio() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   AC = new A(); mg = AC.createGain(); mg.gain.value = vol; mg.connect(AC.destination);
+  loadSnd();
   NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
   const nd = NB.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const ns = () => { const s = AC.createBufferSource(); s.buffer = NB; s.loop = true; s.start(); return s; };
@@ -613,6 +644,19 @@ function initAudio() {
     o.frequency.value = f; g.gain.value = 0.5; l.frequency.value = 14 + i * 3.3; lgn.gain.value = 0.5;
     l.connect(lgn); lgn.connect(g.gain); o.connect(g); g.connect(crG); o.start(); l.start();
   });
+}
+async function loadSnd() {
+  const names = ['Footsteps_Grass', 'Footsteps_Gravel', 'Wood_Pickup', 'Stone_Pickup', 'Axe_Wood_Hit_1', 'Axe_Wood_Hit_2', 'Axe_Wood_Hit_3', 'Forest_Ambience_Loop'];
+  for (const n of names) { try { const r = await fetch('assets/sounds/' + n + '.wav'); if (r.ok) SND[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch (e) { } }
+  if (SND.Forest_Ambience_Loop && mg) {
+    const s = AC.createBufferSource(); s.buffer = SND.Forest_Ambience_Loop; s.loop = true;
+    ambG = AC.createGain(); ambG.gain.value = 0; s.connect(ambG); ambG.connect(mg); s.start();
+  }
+}
+function playSnd(n, v = 0.5, rate = 1) {
+  if (!AC || !SND[n]) return false;
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SND[n]; s.playbackRate.value = rate; g.gain.value = v;
+  s.connect(g); g.connect(mg); s.start(); return true;
 }
 function tone(f0, f1, dur, type = 'sine', v = 0.2) {
   if (!AC) return;
@@ -630,10 +674,12 @@ function burst(freq, dur, v, q = 1) {
 }
 function sfx(n) {
   if (!AC) return;
-  if (n === 'pick') { tone(600, 900, 0.08, 'triangle', 0.18); setTimeout(() => tone(900, 1300, 0.08, 'triangle', 0.15), 80); }
+  if (n === 'pickWood') { if (!playSnd('Wood_Pickup', 0.8)) sfx('pick'); }
+  else if (n === 'pickStone') { if (!playSnd('Stone_Pickup', 0.8)) sfx('pick'); }
+  else if (n === 'pick') { tone(600, 900, 0.08, 'triangle', 0.18); setTimeout(() => tone(900, 1300, 0.08, 'triangle', 0.15), 80); }
   else if (n === 'drink') { burst(700, 0.4, 0.25, 3); tone(300, 500, 0.15, 'sine', 0.08); }
   else if (n === 'eat') { burst(2200, 0.1, 0.25, 1.5); setTimeout(() => burst(1800, 0.1, 0.2, 1.5), 120); }
-  else if (n === 'build') { burst(160, 0.25, 0.4, 1); setTimeout(() => burst(180, 0.25, 0.35, 1), 220); }
+  else if (n === 'build') { if (!playSnd('Axe_Wood_Hit_' + (1 + (Math.random() * 3 | 0)), 0.6)) { burst(160, 0.25, 0.4, 1); setTimeout(() => burst(180, 0.25, 0.35, 1), 220); } }
   else if (n === 'click') tone(1300, 700, 0.05, 'square', 0.07);
   else if (n === 'jump') tone(200, 320, 0.12, 'sine', 0.1);
   else if (n === 'land') burst(200, 0.12, 0.25, 0.8);
@@ -642,6 +688,7 @@ function updAudio(dt) {
   if (!AC) return;
   const t = AC.currentTime, e = sunDir.y, dw = Math.abs(P.x - riverX(P.z));
   wG.gain.setTargetAtTime(0.09 + 0.07 * Math.sin(performance.now() * 0.0004), t, 0.5);
+  if (ambG) ambG.gain.setTargetAtTime(clamp(e * 2 + 0.3, 0, 1) * 0.35, t, 1);
   wtG.gain.setTargetAtTime(clamp(1 - dw / 24, 0, 1) * 0.28, t, 0.3);
   crG.gain.setTargetAtTime(clamp((0.15 - e) * 3, 0, 1) * 0.045, t, 1);
   birdT -= dt;
@@ -692,6 +739,7 @@ function updInv() {
   $('inv').innerHTML = `<b>Mochila</b><br>Madera: ${inv.wood}<br>Piedra: ${inv.stone}<br>Fruta: ${inv.fruit}` +
     `<button data-a="eat">Comer fruta (F)</button><button data-a="build">Refugio: 5 madera + 3 piedra (B)</button>`;
   $('c1').textContent = inv.fruit; $('c2').textContent = inv.wood; $('c3').textContent = inv.stone;
+  if (HUDI) { HUDI.setHotbar(1, '🍎' + inv.fruit); HUDI.setHotbar(2, '🪵' + inv.wood); HUDI.setHotbar(3, '🪨' + inv.stone); }
 }
 $('inv').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'eat') eat(); if (a === 'build') build(); });
 function toggleInv() {
@@ -701,7 +749,7 @@ function toggleInv() {
 }
 function toggleFlash() {
   flashOn = !flashOn; flash.intensity = flashOn ? 220 : 0; beam.visible = flashOn;
-  lensM.color.set(flashOn ? 0xfff2b0 : 0x777777); $('s0').classList.toggle('on', flashOn); held(); sfx('click');
+  lensM.color.set(flashOn ? 0xfff2b0 : 0x777777); $('s0').classList.toggle('on', flashOn); if (HUDI) HUDI.mark(0, flashOn); held(); sfx('click');
 }
 
 const nearWater = () => height(P.x, P.z) < WATER + 0.6;
@@ -716,7 +764,7 @@ function act() {
   if (r) {
     r.taken = true; r.mesh.visible = false;
     const q = r.type === 'fruit' ? 2 : 1; inv[r.type] += q;
-    toast(`+${q} ${NAME[r.type]}`); updInv(); sfx('pick'); return;
+    toast(`+${q} ${NAME[r.type]}`); updInv(); sfx(r.type === 'wood' ? 'pickWood' : r.type === 'stone' ? 'pickStone' : 'pick'); return;
   }
   if (nearWater()) { S.th = Math.min(100, S.th + 30); toast('Bebiste agua'); sfx('drink'); }
 }
@@ -726,7 +774,7 @@ function eat() {
   inv.fruit--; S.hu = Math.min(100, S.hu + 25); S.th = Math.min(100, S.th + 5); toast('Comiste fruta'); updInv(); sfx('eat');
 }
 function buildShelter(x, z, yaw, h) {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ map: barkL, color: 0xc9a27a }), rm = new THREE.MeshLambertMaterial({ color: 0x3f8a3a });
+  const g = new THREE.Group(), m = shelterMat(), rm = new THREE.MeshLambertMaterial({ color: 0x3f8a3a });
   const box = (w, hh, dd, mt, px, py, pz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), mt); b.position.set(px, py, pz); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
   box(3, 0.3, 3, m, 0, 0, 0);
   [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].forEach(([a, b]) => box(0.15, 2.2, 0.15, m, a, 1.1, b));
@@ -807,6 +855,30 @@ $('s2').onpointerdown = () => toast(`Madera: ${inv.wood}`); $('s3').onpointerdow
 $('bCam').onpointerdown = () => setCam((camMode + 1) % 3);
 $('bPause').onpointerdown = () => { if (running) { if (document.pointerLockElement) document.exitPointerLock(); pause('Pausa'); } };
 
+/* ---------- HUD táctil nuevo (hud/hud.js): solo en pantallas táctiles ---------- */
+if (touch && window.LostGroundHUD) {
+  const HOT = [toggleFlash, eat, () => toast(`Madera: ${inv.wood}`), () => toast(`Piedra: ${inv.stone}`), build, toggleInv];
+  const MENU2 = {
+    inventario: toggleInv, construir: build, camara: () => setCam((camMode + 1) % 3), tienda: () => openP('shop'), ajustes: () => openP('set'),
+    pausa: () => { if (running) { if (document.pointerLockElement) document.exitPointerLock(); pause('Pausa'); } }
+  };
+  HUDI = LostGroundHUD.init({
+    status: false, buttons: ['use', 'jump', 'run'], big: ['use'], hotbarSlots: 6, hotbarSticky: false,
+    nav: [['inventario', 'Mochila'], ['construir', 'Construir'], ['camara', 'Cámara'], ['tienda', 'Tienda'], ['ajustes', 'Ajustes'], ['controles', 'Controles'], ['pausa', 'Pausa']],
+    onLook: (dx, dy) => { if (!running || uiOpen || invOpen) return; P.yaw -= dx * 0.005; P.pitch = clamp(P.pitch - dy * 0.005, -1.4, 1.4); },
+    on: {
+      use: d => { if (d.down) act(); },
+      jump: d => { if (d.down) jumpReq = true; },
+      run: d => { touchRun = d.down; },
+      hotbar: d => HOT[d.index](),
+      menu: d => { const f = MENU2[d.item]; if (f) f(); }
+    }
+  });
+  HUDI.setHotbar(0, '🔦'); HUDI.setHotbar(4, '🏠'); HUDI.setHotbar(5, '🎒'); updInv();
+  // El joystick nuevo alimenta el movimiento que ya existía (joy.x / joy.y)
+  (function feed() { joy.x = HUDI.input.moveX; joy.y = HUDI.input.moveY; requestAnimationFrame(feed); })();
+}
+
 /* ---------- Paneles (Ajustes, Tienda, Créditos) y menú de inicio ---------- */
 const anyPanel = () => [...document.querySelectorAll('.pn')].some(p => p.style.display === 'flex');
 function openP(id) { uiOpen = true; if (document.pointerLockElement) document.exitPointerLock(); $(id).style.display = 'flex'; }
@@ -856,7 +928,9 @@ function update(dt) {
     stepAcc += sp * dt;
     if (stepAcc > (sprint ? 2.4 : 1.7)) {
       stepAcc = 0;
-      if (height(P.x, P.z) < WATER + 0.15) burst(1100, 0.2, 0.28, 0.8); else burst(280 + Math.random() * 120, 0.1, sprint ? 0.3 : 0.2, 1.1);
+      const hs = height(P.x, P.z);
+      if (hs < WATER + 0.15) burst(1100, 0.2, 0.28, 0.8);
+      else if (!playSnd(hs < WATER + 0.6 ? 'Footsteps_Gravel' : 'Footsteps_Grass', sprint ? 0.55 : 0.4, 0.92 + Math.random() * 0.16)) burst(280 + Math.random() * 120, 0.1, sprint ? 0.3 : 0.2, 1.1);
     }
   }
   camY += (height(P.x, P.z) + EYE + jy - camY) * Math.min(1, dt * 20);
