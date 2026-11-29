@@ -15,7 +15,7 @@
 *{box-sizing:border-box;margin:0;touch-action:none;-webkit-user-select:none;user-select:none}
 html,body{height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#fff}
 button{font-family:inherit}
-#c{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.08) saturate(.92)}
+#c{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.1) saturate(.8)}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,#0000 55%,#0008 100%)}
 #hud{position:fixed;top:8px;left:8px;width:190px;display:grid;gap:5px;z-index:3}
 .row{display:flex;align-items:center;gap:6px}
@@ -174,12 +174,13 @@ addEventListener('error',function(e){
 </div></div>
 
 <script src="hud/hud.js"></script>
+<script src="mejoras.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 <script type="module">
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
-var HUDI = null, SHM = null, SND = {}, ambG = null;
+var HUDI = null, SHM = null, SND = {}, AMB = {};
 const touch = matchMedia('(pointer:coarse)').matches;
 if (touch) document.body.classList.add('touch');
 const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -205,7 +206,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfd8d2);
-scene.fog = new THREE.FogExp2(0xcfd8d2, 0.014);
+scene.fog = new THREE.FogExp2(0xcfd8d2, 0.016);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
@@ -291,8 +292,8 @@ const WH = new THREE.Color(0xffffff);
 const ST = [
   [-0.35, 0x04081a, 0x101a34, 0x7f96d9, 0.9, 0x2a3f78, 0x0a0d18, 0.5, 1],
   [-0.05, 0x25306a, 0xe9703f, 0xff7a3a, 0.0, 0x6a5a7a, 0x2a2030, 0.35, 0.5],
-  [0.1, 0x4a6fa5, 0xffa86a, 0xffb070, 1.8, 0xe0b896, 0x4a3a2a, 0.6, 0],
-  [0.45, 0x2f5f9e, 0xcfd8d2, 0xffe0aa, 3.2, 0xbcd6ff, 0x4a4232, 0.9, 0]
+  [0.1, 0x56718f, 0xffa86a, 0xffb070, 1.8, 0xe0b896, 0x4a3a2a, 0.6, 0],
+  [0.45, 0x3d6088, 0xcfd8d2, 0xffe0aa, 3.2, 0xbcd6ff, 0x4a4232, 0.9, 0]
 ].map(a => a.map((v, i) => (i > 0 && i < 7 && i !== 4) ? H(v) : v));
 const cur = { top: H(0), hor: H(0), sc: H(0), hs: H(0), hg: H(0), si: 0, hi: 0, st: 0 };
 function sample(e) {
@@ -513,11 +514,11 @@ function hdTex(url, rx, ry, ok) {
   TLD.load(url, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => { });
 }
 const useMap = (m, t, col) => { m.map = t; if (col !== undefined) m.color.setHex(col); m.needsUpdate = true; };
-hdTex('assets/terrain_detail.webp', 50, 50, t => useMap(terrain.material, t));
-hdTex('assets/bark_oak.webp', 2, 4, t => { useMap(trunk.material, t); useMap(bt.material, t); });
-hdTex('assets/wood_log_cut.webp', 1, 1, t => useMap(mat.wood, t));
-hdTex('assets/rock_granite.webp', 1, 1, t => useMap(mat.stone, t, 0xcfcfcf));
-hdTex('assets/shelter_wood.webp', 1, 1, t => useMap(shelterMat(), t, 0xffffff));
+hdTex('assets/gta_grass.webp', 60, 60, t => useMap(terrain.material, t));
+hdTex('assets/gta_bark.webp', 2, 4, t => { useMap(trunk.material, t); useMap(bt.material, t); });
+hdTex('assets/gta_bark.webp', 1, 1, t => useMap(mat.wood, t));
+hdTex('assets/gta_rock.webp', 1, 1, t => useMap(mat.stone, t, 0xcfcfcf));
+hdTex('assets/gta_bark.webp', 1, 1, t => useMap(shelterMat(), t, 0xe0c0a0));
 
 const rockG = new THREE.IcosahedronGeometry(1, 1);
 { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 1 + 0.25 * Math.sin(x * 5.1 + y * 4.3 + z * 6.7); p.setXYZ(i, x * s, y * s * 0.7, z * s); } rockG.computeVertexNormals(); }
@@ -532,6 +533,8 @@ for (let i = 0; i < 90; i++) {
   const g2 = 0.3 + rand() * 0.2; rocks.setColorAt(i, c.setRGB(g2, g2 * 1.02, g2 * 1.05));
 }
 rocks.castShadow = rocks.receiveShadow = true; rocks.frustumCulled = false; scene.add(rocks);
+hdTex('assets/gta_rock.webp', 1, 1, t => useMap(rocks.material, t));
+hdTex('assets/gta_foliage.webp', 3, 3, t => { useMap(cn.material, t); useMap(bushes.material, t); });
 
 const FLN = touch ? 400 : 900;
 const flM = new THREE.MeshLambertMaterial({ map: flTex, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -648,11 +651,12 @@ function initAudio() {
   });
 }
 async function loadSnd() {
-  const names = ['Footsteps_Grass', 'Footsteps_Gravel', 'Wood_Pickup', 'Stone_Pickup', 'Axe_Wood_Hit_1', 'Axe_Wood_Hit_2', 'Axe_Wood_Hit_3', 'Forest_Ambience_Loop'];
+  const names = ['Footsteps_Grass', 'Footsteps_Gravel', 'Wood_Pickup', 'Stone_Pickup', 'Axe_Wood_Hit_1', 'Axe_Wood_Hit_2', 'Axe_Wood_Hit_3', 'amb_brisa', 'amb_pajaros', 'amb_arroyo', 'amb_noche'];
   for (const n of names) { try { const r = await fetch('assets/' + n + '.wav'); if (r.ok) SND[n] = await AC.decodeAudioData(await r.arrayBuffer()); } catch (e) { } }
-  if (SND.Forest_Ambience_Loop && mg) {
-    const s = AC.createBufferSource(); s.buffer = SND.Forest_Ambience_Loop; s.loop = true;
-    ambG = AC.createGain(); ambG.gain.value = 0; s.connect(ambG); ambG.connect(mg); s.start();
+  for (const n of ['amb_brisa', 'amb_pajaros', 'amb_arroyo', 'amb_noche']) {
+    if (!SND[n] || !mg) continue;
+    const s = AC.createBufferSource(); s.buffer = SND[n]; s.loop = true;
+    const g = AC.createGain(); g.gain.value = 0; s.connect(g); g.connect(mg); s.start(); AMB[n] = g;
   }
 }
 function playSnd(n, v = 0.5, rate = 1) {
@@ -688,13 +692,19 @@ function sfx(n) {
 }
 function updAudio(dt) {
   if (!AC) return;
-  const t = AC.currentTime, e = sunDir.y, dw = Math.abs(P.x - riverX(P.z));
-  wG.gain.setTargetAtTime(0.09 + 0.07 * Math.sin(performance.now() * 0.0004), t, 0.5);
-  if (ambG) ambG.gain.setTargetAtTime(clamp(e * 2 + 0.3, 0, 1) * 0.35, t, 1);
-  wtG.gain.setTargetAtTime(clamp(1 - dw / 24, 0, 1) * 0.28, t, 0.3);
-  crG.gain.setTargetAtTime(clamp((0.15 - e) * 3, 0, 1) * 0.045, t, 1);
+  const t = AC.currentTime, e = sunDir.y, dw = Math.abs(P.x - riverX(P.z)), smp = !!AMB.amb_brisa;
+  wG.gain.setTargetAtTime(smp ? 0 : 0.09 + 0.07 * Math.sin(performance.now() * 0.0004), t, 0.5);
+  if (smp) {
+    const day = clamp(e * 2 + 0.3, 0, 1), nite = clamp((0.15 - e) * 3, 0, 1);
+    AMB.amb_brisa.gain.setTargetAtTime(0.22 + 0.12 * day, t, 1);
+    if (AMB.amb_pajaros) AMB.amb_pajaros.gain.setTargetAtTime(0.32 * day, t, 1);
+    if (AMB.amb_arroyo) AMB.amb_arroyo.gain.setTargetAtTime(clamp(1 - dw / 24, 0, 1) * 0.55, t, 0.3);
+    if (AMB.amb_noche) AMB.amb_noche.gain.setTargetAtTime(0.4 * nite, t, 1);
+  }
+  wtG.gain.setTargetAtTime(clamp(1 - dw / 24, 0, 1) * (smp ? 0 : 0.28), t, 0.3);
+  crG.gain.setTargetAtTime(clamp((0.15 - e) * 3, 0, 1) * (smp ? 0 : 0.045), t, 1);
   birdT -= dt;
-  if (birdT <= 0) {
+  if (birdT <= 0 && !smp) {
     birdT = 2.5 + Math.random() * 5;
     if (e > 0.05) {
       const f = 2200 + Math.random() * 1800;
@@ -978,6 +988,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (running) { update(dt); updAudio(dt); }
+  if (window.LGtick) window.LGtick(dt, running);
   uT.value = now / 1000;
   for (const h of hudEl) {
     const v = S[h[0]], t = Math.ceil(v) + ' / 100';
@@ -1001,6 +1012,8 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
+window.LG = { THREE, scene, renderer, camera, P, S, inv, res, rockC, trees, terrain, trunk, bt, cn, bushes, rocks, mat, hdTex, useMap, shelterMat, SND, AMB, get AC() { return AC; }, get mg() { return mg; } };
+if (window.LGready) window.LGready(window.LG);
 </script>
 </body>
 </html>
