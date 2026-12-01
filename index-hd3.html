@@ -175,6 +175,7 @@ addEventListener('error',function(e){
 
 <script src="hud/hud.js"></script>
 <script src="mejoras.js"></script>
+<script src="supervivencia.js"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 <script type="module">
 import * as THREE from 'three';
@@ -460,7 +461,7 @@ const mat = {
   bush: new THREE.MeshLambertMaterial({ color: 0x2d6b2f }),
   fruit: new THREE.MeshStandardMaterial({ color: 0xf2a31b, roughness: 0.4 })
 };
-const NAME = { wood: 'madera', stone: 'piedra', fruit: 'fruta' };
+const NAME = { wood: 'madera', stone: 'piedra', fruit: 'manzana' };
 const res = [];
 for (const type of ['wood', 'stone', 'fruit']) {
   for (let n = 0; n < 28; n++) {
@@ -748,10 +749,11 @@ function updFlash() {
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 1800); }
 function updInv() {
-  $('inv').innerHTML = `<b>Mochila</b><br>Madera: ${inv.wood}<br>Piedra: ${inv.stone}<br>Fruta: ${inv.fruit}` +
-    `<button data-a="eat">Comer fruta (F)</button><button data-a="build">Refugio: 5 madera + 3 piedra (B)</button>`;
+  $('inv').innerHTML = `<b>Mochila</b><br>Madera: ${inv.wood}<br>Piedra: ${inv.stone}<br>Manzanas: ${inv.fruit}` +
+    `<button data-a="eat">Comer manzana (F)</button><button data-a="build">Refugio: 5 madera + 3 piedra (B)</button>`;
   $('c1').textContent = inv.fruit; $('c2').textContent = inv.wood; $('c3').textContent = inv.stone;
   if (HUDI) { HUDI.setHotbar(1, '🍎' + inv.fruit); HUDI.setHotbar(2, '🪵' + inv.wood); HUDI.setHotbar(3, '🪨' + inv.stone); }
+  if (window.LGinv) window.LGinv($('inv'));
 }
 $('inv').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'eat') eat(); if (a === 'build') build(); });
 function toggleInv() {
@@ -772,18 +774,19 @@ function nearest() {
 }
 function act() {
   if (!running) return;
+  if (window.LGact && window.LGact()) return;
   const r = nearest();
   if (r) {
     r.taken = true; r.mesh.visible = false;
     const q = r.type === 'fruit' ? 2 : 1; inv[r.type] += q;
-    toast(`+${q} ${NAME[r.type]}`); updInv(); sfx(r.type === 'wood' ? 'pickWood' : r.type === 'stone' ? 'pickStone' : 'pick'); return;
+    toast(`+${q} ${NAME[r.type]}`); updInv(); sfx(r.type === 'wood' ? 'pickWood' : r.type === 'stone' ? 'pickStone' : 'pick'); if (window.LGanim) window.LGanim('pick'); return;
   }
-  if (nearWater()) { S.th = Math.min(100, S.th + 30); toast('Bebiste agua'); sfx('drink'); }
+  if (nearWater()) { S.th = Math.min(100, S.th + 30); toast('Bebiste agua'); sfx('drink'); if (window.LGanim) window.LGanim('drink', 'river'); }
 }
 function eat() {
   if (!running) return;
-  if (inv.fruit < 1) return toast('No tienes fruta');
-  inv.fruit--; S.hu = Math.min(100, S.hu + 25); S.th = Math.min(100, S.th + 5); toast('Comiste fruta'); updInv(); sfx('eat');
+  if (inv.fruit < 1) return toast('No tienes manzanas');
+  inv.fruit--; S.hu = Math.min(100, S.hu + 25); S.th = Math.min(100, S.th + 5); toast('Comiste una manzana'); updInv(); sfx('eat'); if (window.LGanim) window.LGanim('eat', 'apple');
 }
 function buildShelter(x, z, yaw, h) {
   const g = new THREE.Group(), m = shelterMat(), rm = new THREE.MeshLambertMaterial({ color: 0x3f8a3a });
@@ -796,6 +799,7 @@ function buildShelter(x, z, yaw, h) {
 }
 function build() {
   if (!running) return;
+  if (window.LGbuild && window.LGbuild()) return;
   if (inv.wood < 5 || inv.stone < 3) return toast('Faltan materiales (5 madera, 3 piedra)');
   const x = P.x - Math.sin(P.yaw) * 4.5, z = P.z - Math.cos(P.yaw) * 4.5, h = height(x, z);
   if (h < WATER + 0.3) return toast('No se puede construir en el agua');
@@ -989,6 +993,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (running) { update(dt); updAudio(dt); }
   if (window.LGtick) window.LGtick(dt, running);
+  if (window.LGtick2) window.LGtick2(dt, running);
   uT.value = now / 1000;
   for (const h of hudEl) {
     const v = S[h[0]], t = Math.ceil(v) + ' / 100';
@@ -1003,6 +1008,7 @@ function loop(now) {
   const sw = mv && jy === 0 ? Math.sin(now * (spr ? 0.014 : 0.009)) : 0;
   legL.rotation.x = sw * 0.8; legR.rotation.x = -sw * 0.8; armL.rotation.x = -sw * 0.7;
   armR.rotation.x = flashOn ? 1.3 + P.pitch * 0.6 : sw * 0.7;
+  if (window.LGpose) window.LGpose(now, dt);
   placeCam();
   applyTime();
   updFlash();
@@ -1012,8 +1018,9 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
-window.LG = { THREE, scene, renderer, camera, P, S, inv, res, rockC, trees, terrain, trunk, bt, cn, bushes, rocks, mat, hdTex, useMap, shelterMat, SND, AMB, get AC() { return AC; }, get mg() { return mg; } };
+window.LG = { THREE, scene, renderer, camera, P, S, inv, res, rockC, trees, terrain, trunk, bt, cn, bushes, rocks, mat, hdTex, useMap, shelterMat, SND, AMB, av, armL, armR, legL, legR, spear, height, WATER, HALF, toast, sfx, save, updInv, eat, get jy() { return jy; }, get running() { return running; }, get flashOn() { return flashOn; }, get AC() { return AC; }, get mg() { return mg; } };
 if (window.LGready) window.LGready(window.LG);
+if (window.LGready2) window.LGready2(window.LG);
 </script>
 </body>
 </html>
